@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>Caminacule Evolution</title>
+
+  <script src="https://unpkg.com/konva@9/konva.min.js"></script>
+
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+    }
+    #container {
+      width: 100vw;
+      height: 100vh;
+      background: #ddd;
+    }
+
+    #ui {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      z-index: 10;
+    }
+
+    button {
+      padding: 8px 12px;
+      margin-right: 5px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+
+<body>
+
+<div id="ui">
+  <button onclick="exportJPG()">Export JPG</button>
+  <button onclick="resetAll()">Reset</button>
+</div>
+
+<div id="container"></div>
+
+<script>
+const stage = new Konva.Stage({
+  container: 'container',
+  width: window.innerWidth,
+  height: window.innerHeight,
+});
+
+const layer = new Konva.Layer();
+stage.add(layer);
+
+// 🟢 พื้นหลัง
+const bgImg = new Image();
+bgImg.src = 'images/timeline.png';
+
+bgImg.onload = function () {
+  const background = new Konva.Image({
+    x: 0,
+    y: 0,
+    image: bgImg,
+    width: stage.width(),
+    height: stage.height(),
+    listening: false
+  });
+
+  layer.add(background);
+  background.moveToBottom();
+  layer.draw();
+};
+
+// 🧠 ตัวแปร
+let selectedNode = null;
+const connections = [];
+const caminacules = [];
+
+// 🧬 สร้าง caminacule
+function loadCaminacule(src, x, y) {
+  const img = new Image();
+  img.src = src;
+
+  img.onload = function () {
+    const node = new Konva.Image({
+      x: x,
+      y: y,
+      image: img,
+      width: 50,   // ✅ ขนาดใหม่
+      height: 50,  // ✅ ขนาดใหม่
+      draggable: true,
+    });
+
+    caminacules.push(node);
+
+    node.on('dragmove', () => layer.batchDraw());
+
+    node.on('dragstart', () => {
+      node.scale({ x: 1.2, y: 1.2 });
+    });
+
+    node.on('dragend', () => {
+      node.scale({ x: 1, y: 1 });
+    });
+
+    node.on('click', () => {
+      if (!selectedNode) {
+        selectedNode = node;
+        node.stroke('red');
+        node.strokeWidth(2);
+      } else {
+        createLine(selectedNode, node);
+        selectedNode.stroke(null);
+        selectedNode = null;
+      }
+      layer.draw();
+    });
+
+    layer.add(node);
+    layer.draw();
+  };
+}
+
+// 🔗 เส้น
+function createLine(node1, node2) {
+  const exists = connections.some(c =>
+    (c.n1 === node1 && c.n2 === node2) ||
+    (c.n1 === node2 && c.n2 === node1)
+  );
+  if (exists) return;
+
+  const line = new Konva.Line({
+    points: [
+      node1.x() + 25, node1.y() + 25,
+      node2.x() + 25, node2.y() + 25
+    ],
+    stroke: 'black',
+    strokeWidth: 2,
+  });
+
+  line.on('click', () => {
+    line.destroy();
+    const index = connections.findIndex(c => c.line === line);
+    if (index !== -1) connections.splice(index, 1);
+    layer.draw();
+  });
+
+  layer.add(line);
+  connections.push({ n1: node1, n2: node2, line });
+
+  node1.on('dragmove', () => updateLine(line, node1, node2));
+  node2.on('dragmove', () => updateLine(line, node1, node2));
+}
+
+// 🔄 update เส้น
+function updateLine(line, n1, n2) {
+  line.points([
+    n1.x() + 25, n1.y() + 25,
+    n2.x() + 25, n2.y() + 25
+  ]);
+  layer.batchDraw();
+}
+
+// 🖼 export
+function exportJPG() {
+  const dataURL = stage.toDataURL({ pixelRatio: 2 });
+
+  const link = document.createElement('a');
+  link.download = 'caminacule.jpg';
+  link.href = dataURL;
+  link.click();
+}
+
+// 🔄 reset
+function resetAll() {
+  const confirmReset = confirm('ข้อมูลทั้งหมดจะถูกลบ ต้องการดำเนินการต่อหรือไม่?');
+  if (!confirmReset) return;
+
+  connections.forEach(c => c.line.destroy());
+  connections.length = 0;
+
+  caminacules.forEach(c => c.destroy());
+  caminacules.length = 0;
+
+  selectedNode = null;
+
+  layer.draw();
+
+  initCaminacules();
+}
+
+// 📦 โหลด 71 ตัว (หลายคอลัมน์)
+function initCaminacules() {
+  const startX = 30;
+  const startY = 80;
+
+  const gapY = 65; // ปรับให้พอดีกับ 50px
+  const gapX = 80;
+
+  const maxHeight = stage.height() - 50;
+
+  let x = startX;
+  let y = startY;
+
+  for (let i = 1; i <= 71; i++) {
+    const num = String(i).padStart(2, '0');
+    const src = `images/caminacu_${num}.png`;
+
+    loadCaminacule(src, x, y);
+
+    y += gapY;
+
+    if (y > maxHeight) {
+      y = startY;
+      x += gapX;
+    }
+  }
+}
+
+// 🧪 start
+initCaminacules();
+
+</script>
+</body>
+</html>
